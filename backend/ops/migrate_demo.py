@@ -1,10 +1,11 @@
 """One-off preview migration using an owner connection, never the web runtime login.
 
-Run only on the private Railway worker before its long-running worker deployment.
-Remove MIGRATION_DATABASE_URL from that service after successful completion.
+Run on a dedicated one-off service in the private synthetic Railway environment.
+Use --schema-only for subsequent releases to preserve the existing runtime login.
 No destructive reset or downgrade is provided.
 """
 
+import argparse
 import os
 import subprocess
 from pathlib import Path
@@ -13,12 +14,12 @@ import psycopg
 from psycopg import sql
 
 
-def migrate() -> None:
+def migrate(*, schema_only: bool = False) -> None:
     if os.environ.get("HOSTED_DEMO", "").lower() != "true":
         raise RuntimeError("This command requires the isolated hosted synthetic demo")
     owner_url = os.environ["MIGRATION_DATABASE_URL"]
-    app_password = os.environ["APP_DATABASE_PASSWORD"]
-    if len(app_password) < 32:
+    app_password = os.environ.get("APP_DATABASE_PASSWORD", "")
+    if not schema_only and len(app_password) < 32:
         raise RuntimeError("A generated runtime database password is required")
     connection_url = owner_url.replace("postgresql+psycopg://", "postgresql://", 1)
     with psycopg.connect(connection_url) as connection:
@@ -32,6 +33,9 @@ def migrate() -> None:
         env=environment,
         check=True,
     )
+    if schema_only:
+        print("Synthetic schema upgraded.")
+        return
     with psycopg.connect(connection_url) as connection:
         connection.execute("""DO $$ BEGIN CREATE ROLE rpm_app LOGIN;
             EXCEPTION WHEN duplicate_object THEN NULL; END $$""")
@@ -49,4 +53,10 @@ def migrate() -> None:
 
 
 if __name__ == "__main__":
-    migrate()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--schema-only",
+        action="store_true",
+        help="Upgrade an existing demo database without changing its runtime login",
+    )
+    migrate(schema_only=parser.parse_args().schema_only)

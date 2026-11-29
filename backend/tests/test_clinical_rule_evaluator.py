@@ -12,6 +12,28 @@ RULES = load_rules(Path(__file__).parents[1] / "rules")
 
 
 @pytest.mark.parametrize(
+    ("value", "codes"),
+    [(89, {"SPO2_LOW", "SPO2_URGENT"}), (90, {"SPO2_LOW"}), (91, {"SPO2_LOW"}), (92, set())],
+)
+def test_synthetic_oxygen_boundaries_and_guidance_metadata(value: int, codes: set[str]) -> None:
+    now = datetime(2026, 11, 4, tzinfo=UTC)
+    decisions = evaluate(
+        Observation(type="spo2", value=Decimal(value), measured_at=now),
+        PatientContext(),
+        RULES,
+        now,
+    )
+    assert {item.rule_code for item in decisions} == codes
+    for item in decisions:
+        fixture = next(rule for rule in RULES if rule.code == item.rule_code)
+        assert item.rule_version == fixture.version
+        assert item.severity == fixture.severity
+        assert item.message_key == fixture.message_key
+        assert item.dedupe_window_min == fixture.dedupe_window_min
+        assert item.urgent_guidance == (item.rule_code == "SPO2_URGENT")
+
+
+@pytest.mark.parametrize(
     ("value", "expected"),
     [
         (Decimal("53"), "GLU_LOW_L2"),
@@ -32,10 +54,13 @@ def test_glucose_boundaries(value: Decimal, expected: str | None) -> None:
 
 
 def test_l2_suppresses_l1() -> None:
+    # Exercise overlap using two copies of the checked-in condition.
+    l1 = next(rule for rule in RULES if rule.code == "GLU_LOW_L1")
+    l2 = next(rule for rule in RULES if rule.code == "GLU_LOW_L2")
     decisions = evaluate(
         Observation(type="glucose", value=Decimal("53"), measured_at=datetime.now(UTC)),
         PatientContext(),
-        RULES,
+        [l1.model_copy(update={"condition": l2.condition}), l2],
         datetime.now(UTC),
     )
     assert [decision.rule_code for decision in decisions] == ["GLU_LOW_L2"]
@@ -145,6 +170,108 @@ def test_fasting_pattern_requires_three_of_latest_five_and_an_explicit_target() 
     decisions = evaluate_patterns(context, RULES, now)
     assert [decision.rule_code for decision in decisions] == ["GLU_FASTING_PATTERN"]
     assert evaluate_patterns(PatientContext(history=history), RULES, now) == []
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        {},
+        {"all": []},
+        {"all": [], "any": []},
+        {"all": [{"field": "value", "op": "<", "value": "NaN"}]},
+        {"all": [{"field": "value", "op": "<", "value": "invalid"}]},
+    ],
+)
+def test_incomplete_fixture_cannot_trigger_a_decision(condition: dict[str, object]) -> None:
+    now = datetime(2026, 11, 4, tzinfo=UTC)
+    rule = next(rule for rule in RULES if rule.code == "SPO2_LOW")
+    invalid = rule.model_copy(update={"condition": condition})
+    assert (
+        evaluate(
+            Observation(type="spo2", value=Decimal(89), measured_at=now),
+            PatientContext(),
+            [invalid],
+            now,
+        )
+        == []
+    )
+
+
+def test_no_data_alert_preserves_message_and_deduplication_period() -> None:
+    now = datetime(2026, 11, 4, tzinfo=UTC)
+    decision = evaluate_no_data(
+        observation_type="glucose",
+        last_measured_at=now - timedelta(days=1),
+        evaluation_time=now,
+        days=1,
+    )
+    assert decision is not None
+    assert decision.model_dump() == {
+        "rule_code": "NO_DATA_GLUCOSE",
+        "rule_version": 1,
+        "severity": "informational",
+        "message_key": "no_data.informational",
+        "dedupe_window_min": 1440,
+        "urgent_guidance": False,
+    }
+
+
+@pytest.mark.parametrize(
+    ("offset", "value", "expected"),
+    [
+        (timedelta(days=7), 131, True),
+        (timedelta(days=7, seconds=1), 131, False),
+        (timedelta(days=7), 130, False),
+        (timedelta(days=-1), 131, False),
+    ],
+)
+def test_bp_fixture_counts_cutoff_and_excludes_future_or_equal_target(
+    offset: timedelta, value: int, expected: bool
+) -> None:
+    now = datetime(2026, 11, 4, tzinfo=UTC)
+    history = [
+        Observation(
+            type="blood_pressure",
+            components={"systolic": Decimal(130)},
+            measured_at=now - timedelta(hours=index),
+        )
+        for index in range(3)
+    ]
+    history.append(
+        Observation(
+            type="blood_pressure", components={"systolic": Decimal(value)}, measured_at=now - offset
+        )
+    )
+    context = PatientContext(
+        history=history, targets={"blood_pressure.systolic": (None, Decimal(130))}
+    )
+    decisions = evaluate_patterns(context, RULES, now)
+    assert bool(decisions) == expected
+    if expected:
+        assert not decisions[0].urgent_guidance
+        assert decisions[0].message_key == "bp.target_average.attention"
+
+
+def test_fasting_target_uses_latest_five_and_strict_upper_boundary() -> None:
+    now = datetime(2026, 11, 4, tzinfo=UTC)
+    values = [101, 101, 100, 99, 99, 101, 101, 101]
+    history = [
+        Observation(
+            type="glucose",
+            value=Decimal(value),
+            context={"fasting": True},
+            measured_at=now - timedelta(days=index),
+        )
+        for index, value in enumerate(values)
+    ]
+    assert (
+        evaluate_patterns(
+            PatientContext(history=history, targets={"glucose.fasting": (None, Decimal(100))}),
+            RULES,
+            now,
+        )
+        == []
+    )
 
 
 def test_fasting_pattern_excludes_future_readings_and_counts_latest_window() -> None:

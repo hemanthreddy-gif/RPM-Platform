@@ -19,8 +19,8 @@ export async function POST(request: Request) {
     const raw = await boundedBody(request, 8192);
     password = new URLSearchParams(new TextDecoder().decode(raw)).get("password") ?? "";
   } catch (failure) { return gatewayJson(failure instanceof BodyLimitError ? "Form too large." : "Invalid form.", failure instanceof BodyLimitError ? 413 : 400); }
-  if (!passwordMatches(password, configuration.password)) return new NextResponse(null, { status: 303, headers: { Location: "/demo-access?error=1", "Cache-Control": "no-store" } });
-  const response = new NextResponse(null, { status: 303, headers: { Location: "/", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
+  if (!passwordMatches(password, configuration.password)) return NextResponse.redirect(new URL("/demo-access?error=1", configuration.origin), { status: 303, headers: { "Cache-Control": "no-store" } });
+  const response = NextResponse.redirect(new URL("/", configuration.origin), { status: 303, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
   response.cookies.set(DEMO_COOKIE, signDemoSession(configuration.sessionSecret), {
     httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: DEMO_SESSION_SECONDS,
   });

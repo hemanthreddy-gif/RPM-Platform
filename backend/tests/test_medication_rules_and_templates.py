@@ -1,6 +1,6 @@
 """Unit evidence for the isolated missed-report path and reminder provenance."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -31,6 +31,13 @@ def test_missed_dose_pattern_requires_an_actual_self_report() -> None:
     )
     assert [decision.rule_code for decision in decisions] == ["MED_MISSED_PATTERN"]
     assert decisions[0].message_key == "medication.missed.self_reported"
+    report = MedicationDoseReport(
+        medication_id="synthetic-medication", status="taken", reported_at=now
+    )
+    future = report.model_copy(
+        update={"status": "missed", "reported_at": now + timedelta(seconds=1)}
+    )
+    assert evaluate_patterns(PatientContext(medication_reports=[report, future]), rules, now) == []
 
 
 def test_reminder_uses_allowlisted_provenance_not_phrase_matching() -> None:

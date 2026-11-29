@@ -10,8 +10,9 @@ export function proxy(request: NextRequest) {
   if (blockedHostedPath(request.nextUrl.pathname)) return NextResponse.json({ detail: "This operation is unavailable in the hosted preview." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   if (!verifyDemoSession(cookieValue(request), configuration.sessionSecret)) {
     if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.json({ detail: "Demo access required. Open /demo-access to continue." }, { status: 401, headers: { "Cache-Control": "no-store" } });
-    // A relative redirect deliberately avoids trusting forwarded host headers.
-    return new NextResponse(null, { status: 303, headers: { Location: "/demo-access", "Cache-Control": "no-store" } });
+    return NextResponse.redirect(new URL("/demo-access", configuration.origin), {
+      status: 303, headers: { "Cache-Control": "no-store" },
+    });
   }
   const response = NextResponse.next();
   response.headers.set("Cache-Control", "private, no-store");

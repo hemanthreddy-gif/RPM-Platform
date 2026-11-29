@@ -15,3 +15,9 @@ Deploy a restricted synthetic research preview; the open-public release gate sta
 Project: 8a26c57f-4501-48da-a0a3-d8948fb9d3f0; environment: a329dd75-a1af-4bb0-8b9b-7079fed6ceb2.
 No reset is exposed or scheduled. This preview contains only operator-authorized synthetic data.
 No existing deployment or user data is replaced. Existing tsconfig.tsbuildinfo changes are preserved.
+
+## Completion pass, 2026-11-29
+
+1. Check the existing Railway deployment, staged changes, private networking, migration status and preview access settings. Repair and verify the restricted synthetic preview.
+2. Compare the patient and physician flows with the Phase 6 design and exercise the browser journeys. Correct usability issues found in those flows.
+3. Review the historical scanner findings and improve reproducible browser, reliability and rule checks. Record actual coverage, release and human-study evidence.

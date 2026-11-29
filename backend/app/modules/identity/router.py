@@ -149,6 +149,12 @@ def register(
             "password_hash": hash_password(payload.password),
         },
     )
+    # Bind the server-generated identity only to this registration transaction.
+    session.execute(
+        text("""SELECT set_config('app.role', 'patient', true),
+            set_config('app.user_id', :actor, true), set_config('app.patient_id', :patient, true)"""),
+        {"actor": str(user_id), "patient": str(patient_id)},
+    )
     session.execute(
         text(
             "INSERT INTO patients (id, user_id, display_name) VALUES (:id, :user_id, :display_name)"

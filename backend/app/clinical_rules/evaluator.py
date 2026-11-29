@@ -1,7 +1,7 @@
 """Pure deterministic evaluator: no I/O, database, clock, or AI dependencies."""
 
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from .models import AlertDecision, Observation, PatientContext, RuleDefinition
 
@@ -13,8 +13,10 @@ def _field_value(observation: Observation, field: str) -> Decimal | None:
 
 
 def _matches(condition: dict[str, object], observation: Observation) -> bool:
-    clauses = condition.get("all") or condition.get("any", [])
-    if not isinstance(clauses, list):
+    if ("all" in condition) == ("any" in condition):
+        return False
+    clauses = condition.get("all", condition.get("any"))
+    if not isinstance(clauses, list) or not clauses:
         return False
     match_any = "any" in condition
     matched: list[bool] = []
@@ -22,7 +24,12 @@ def _matches(condition: dict[str, object], observation: Observation) -> bool:
         if not isinstance(clause, dict):
             return False
         value = _field_value(observation, str(clause.get("field")))
-        threshold = Decimal(str(clause.get("value")))
+        try:
+            threshold = Decimal(str(clause.get("value")))
+        except InvalidOperation:
+            return False
+        if not threshold.is_finite():
+            return False
         operator = clause.get("op")
         if value is None:
             matched.append(False)

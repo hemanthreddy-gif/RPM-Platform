@@ -2,6 +2,9 @@
 
 > **Demo with synthetic data. Not for medical use.**
 
+[Open the password-protected Railway preview](https://frontend-demo-920ef74c.up.railway.app/demo-access).
+Use the preview password supplied privately by the demo operator, then sign in or create a synthetic patient.
+
 RPM Platform is an educational research prototype for exploring diabetes and hypertension
 monitoring with synthetic data. Patients can create a profile, record readings and sleep, submit
 meal photos and connect with a physician. Authorized physicians can inspect shared records,

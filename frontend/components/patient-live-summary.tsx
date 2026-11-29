@@ -14,28 +14,30 @@ export function PatientLiveSummary() {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let cancelled = false;
+    let latestRequest = 0;
     const refresh = () => {
       const session = getSession(); if (!session) return;
+      const request = ++latestRequest;
       setLoading(true);
       void api.me(session.accessToken).then(async (me) => {
         const [nextReadings, nextAlerts, nextMedication] = await Promise.all([
           api.observations(me.id, session.accessToken), api.alerts(session.accessToken), api.medications(me.id, session.accessToken),
         ]);
-        if (!cancelled) { setProfile(me); setReadings(nextReadings); setAlerts(nextAlerts); setMedications(nextMedication); setError(""); }
-      }).catch(() => { if (!cancelled) setError("Your recent activity could not be refreshed. Please try again."); }).finally(() => { if (!cancelled) setLoading(false); });
+        if (request === latestRequest) { setProfile(me); setReadings(nextReadings); setAlerts(nextAlerts); setMedications(nextMedication); setError(""); }
+      }).catch(() => { if (request === latestRequest) setError("Your recent activity could not be refreshed."); }).finally(() => { if (request === latestRequest) setLoading(false); });
     };
     refresh(); window.addEventListener("rpm:observations-changed", refresh);
-    return () => { cancelled = true; window.removeEventListener("rpm:observations-changed", refresh); };
-  }, []);
+    return () => { ++latestRequest; window.removeEventListener("rpm:observations-changed", refresh); };
+  }, [attempt]);
   if (loading) return <p aria-live="polite" className="card">Refreshing your recent activity…</p>;
-  if (error) return <p role="alert" className="form-error">{error}</p>;
+  if (error) return <div className="form-error"><p role="alert">{error}</p><button type="button" onClick={() => setAttempt((current) => current + 1)}>Retry recent activity</button></div>;
   const latest = readings[0];
   const active = alerts.filter((alert) => alert.status !== "resolved");
   return <>
     <section className="card" aria-labelledby="welcome-heading"><span className="summary-icon mint"><Icon name="activity" size={18} /></span><h2 id="welcome-heading">{profile ? `Welcome, ${profile.display_name}` : "Your latest reading"}</h2>
-      {latest ? <><div className="summary-value">{latest.value ?? `${latest.components.systolic}/${latest.components.diastolic}`} <small style={{ fontSize: 13, fontWeight: 500 }}>{latest.unit}</small></div><p className="muted">{latest.type.replaceAll("_", " ")} · {latest.source}<br/><time dateTime={latest.measured_at}>{new Date(latest.measured_at).toLocaleString()}</time></p></> : <p className="muted">Your daily record starts with one check-in. Save a reading above to see it here.</p>}
+      {latest ? <><div className="summary-value">{latest.value ?? `${latest.components.systolic}/${latest.components.diastolic}`} <small style={{ fontSize: 13, fontWeight: 500 }}>{latest.unit}</small></div><p className="muted">{latest.type.replaceAll("_", " ")} · {latest.source}<br/>Measured <time dateTime={latest.measured_at}>{new Date(latest.measured_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" })}</time></p></> : <p className="muted">Save a reading above to see it here.</p>}
       <Link className="card-foot-link" href="/patient/trends">Explore your history <Icon name="arrow" size={15} /></Link>
     </section>
     <section className="card" aria-labelledby="alerts-heading"><span className="summary-icon blue"><Icon name="bell" size={18} /></span><h2 id="alerts-heading">Active alerts</h2>

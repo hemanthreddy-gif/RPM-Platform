@@ -144,6 +144,7 @@ def revise_patient_summary(
     # The source is resolved through the versioning service and then authorized before commit.
     from sqlalchemy import text
 
+    set_database_identity(session, principal)
     source = (
         session.execute(
             text("SELECT patient_id FROM ai_artifacts WHERE id = :id AND kind = 'summary'"),
