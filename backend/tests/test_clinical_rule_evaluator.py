@@ -12,6 +12,28 @@ RULES = load_rules(Path(__file__).parents[1] / "rules")
 
 
 @pytest.mark.parametrize(
+    ("value", "codes"),
+    [(89, {"SPO2_LOW", "SPO2_URGENT"}), (90, {"SPO2_LOW"}), (91, {"SPO2_LOW"}), (92, set())],
+)
+def test_synthetic_oxygen_boundaries_and_guidance_metadata(value: int, codes: set[str]) -> None:
+    now = datetime(2026, 11, 4, tzinfo=UTC)
+    decisions = evaluate(
+        Observation(type="spo2", value=Decimal(value), measured_at=now),
+        PatientContext(),
+        RULES,
+        now,
+    )
+    assert {item.rule_code for item in decisions} == codes
+    for item in decisions:
+        fixture = next(rule for rule in RULES if rule.code == item.rule_code)
+        assert item.rule_version == fixture.version
+        assert item.severity == fixture.severity
+        assert item.message_key == fixture.message_key
+        assert item.dedupe_window_min == fixture.dedupe_window_min
+        assert item.urgent_guidance == (item.rule_code == "SPO2_URGENT")
+
+
+@pytest.mark.parametrize(
     ("value", "expected"),
     [
         (Decimal("53"), "GLU_LOW_L2"),

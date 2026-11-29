@@ -81,10 +81,13 @@ strict = true
 warn_unused_configs = true
 
 [tool.mutmut]
-source_paths = ["app/clinical_rules", "rules"]
+source_paths = ["app"]
+only_mutate = ["app/clinical_rules/*.py"]
+also_copy = ["rules"]
 pytest_add_cli_args_test_selection = [
   "tests/test_clinical_rule_evaluator.py",
   "tests/test_clinical_rules_boundary.py",
+  "tests/test_medication_rules_and_templates.py",
 ]
 
 [[tool.mypy.overrides]]

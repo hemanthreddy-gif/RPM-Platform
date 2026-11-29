@@ -1,5 +1,34 @@
 # Build progress
 
+## Current release work, 2026-11-29
+
+The restricted Railway demo has five online services. The backend needed an IPv4
+health-check listener. The single worker runs Celery beat and consumes the durable
+outbox. Its migration-only credential settings were cleared. The frontend build
+uses the frontend project directory. Anonymous API calls returned 401 and hosted
+administration returned 403. A live root request uncovered a relative redirect
+error in Next.js. The review branch supplies a trusted absolute HTTPS redirect.
+
+The 19 November GitHub Actions run for `410ad43` passed 236 backend tests and
+15 frontend tests at 72% backend coverage. On 29 November Gitleaks 8.28.0
+scanned all seven then-existing commits with the three documented, exact fixture
+fingerprints and found no further findings. Two fingerprints are checks that
+reject the local MFA fixture when running in hosted mode.
+
+Migration `0017_patient_registration` adds a runtime INSERT policy for the
+server-generated patient and user IDs in the registration transaction. It was
+rendered, reviewed and applied to disposable local `rpm_test`. A real HTTP
+journey under `rpm_runtime` passed registration, invited physician MFA,
+consent, replay/conflict, immutable correction, a source-linked summary,
+messaging and denial after revocation. Updated CI exercises the synthetic browser
+flows with a disposable stack. Patient home now offers retry on refresh failure
+and labels the measurement time and timezone. Hosted physician setup evaluates
+operator visibility at runtime.
+
+The hosted entry URL is `https://frontend-demo-920ef74c.up.railway.app/demo-access`.
+The restricted preview has no scheduled data reset. Public release, external
+human usability sessions and clinical fixture review require separate evidence.
+
 - Active phase / bounded slice: Phase 5 synthetic medication versions, scheduled-dose generation,
   reminders, and explicitly self-reported adherence. Phase 4 implementation and PostgreSQL
   evidence are preserved; its repository-wide coverage and mutation-score gaps remain tracked

@@ -1,2 +1,5 @@
 # Fixture message identifier, not a credential: backend/rules/spo2_urgent.yaml:6
 979e6a9bcfd1128b65fd0d1271700d96db1652c8:backend/rules/spo2_urgent.yaml:generic-api-key:6
+# Both lines reference the published local MFA fixture to reject it in hosted mode.
+175ffe51c5136e61316e23a0cbc6798e15a1a306:backend/app/core/config.py:generic-api-key:74
+175ffe51c5136e61316e23a0cbc6798e15a1a306:backend/tests/test_hosted_demo.py:generic-api-key:51

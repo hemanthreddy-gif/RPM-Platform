@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 export const DEMO_COOKIE = "__Host-rpm-demo-access";
 export const DEMO_SESSION_SECONDS = 8 * 60 * 60;
 export const MAX_PROXY_BODY_BYTES = 9 * 1024 * 1024;
-export type HostedDemoConfig = { password: string; sessionSecret: string; backendSecret: string };
+export type HostedDemoConfig = { password: string; sessionSecret: string; backendSecret: string; origin: string };
 
 export function hostedDemoConfig(env: NodeJS.ProcessEnv = process.env): HostedDemoConfig | null {
   if (env.HOSTED_DEMO !== "true") return null;
@@ -12,7 +12,11 @@ export function hostedDemoConfig(env: NodeJS.ProcessEnv = process.env): HostedDe
       !env.BACKEND_GATEWAY_SECRET || env.BACKEND_GATEWAY_SECRET.length < 32) {
     throw new Error("Hosted demo access is not configured");
   }
-  return { password: env.DEMO_ACCESS_PASSWORD, sessionSecret: env.DEMO_SESSION_SECRET, backendSecret: env.BACKEND_GATEWAY_SECRET };
+  const origin = new URL(env.DEMO_PUBLIC_ORIGIN ?? `https://${env.RAILWAY_PUBLIC_DOMAIN ?? ""}`);
+  if (origin.protocol !== "https:" || origin.href !== origin.origin + "/") {
+    throw new Error("A public HTTPS preview origin is required");
+  }
+  return { password: env.DEMO_ACCESS_PASSWORD, sessionSecret: env.DEMO_SESSION_SECRET, backendSecret: env.BACKEND_GATEWAY_SECRET, origin: origin.origin };
 }
 
 export function passwordMatches(candidate: string, password: string): boolean {
