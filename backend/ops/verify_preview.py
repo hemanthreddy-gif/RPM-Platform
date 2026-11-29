@@ -49,6 +49,8 @@ class Gateway:
             cookie.load(response.getheader("Set-Cookie") or "")
             if "__Host-rpm-demo-access" in cookie:
                 self.cookie = cookie["__Host-rpm-demo-access"].OutputString(attrs=[])
+            if response.status == 204:
+                return None
             if response.getheader("Content-Type", "").startswith("application/json"):
                 return json.loads(body)
             return body

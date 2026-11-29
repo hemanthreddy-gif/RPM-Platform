@@ -47,6 +47,23 @@ Verification on the release branch:
 The restricted preview has no scheduled data reset. Public release, external
 human usability sessions and clinical fixture review require separate evidence.
 
+[PR #1](https://github.com/hemanthreddy-gif/RPM-Platform/pull/1) merged as `7cd88bc`
+after all four PR jobs passed. The same four jobs passed on
+[main](https://github.com/hemanthreddy-gif/RPM-Platform/actions/runs/46289862145)
+after retrying a uv cache-cleanup lock. The scanner now starts the same Uvicorn
+executable directly from the locked virtual environment so its background process
+does not retain a uv cache lock. The private Railway migration run confirmed both
+upgrades from `0016_conversation_participants` to `0018_runtime_delivery`. The
+worker then resumed Celery with only its runtime database connection.
+
+The merged HTTPS root returned 303 to the correct preview entry. The entry and health
+check returned 200, anonymous API access returned 401 and hosted admin returned 403.
+The first authenticated hosted check created synthetic accounts, replayed a reading,
+uploaded and retrieved a private image, enrolled an invited physician with MFA, denied
+access before consent, and recorded a comment after consent. Revocation returned 204.
+The check now accepts an empty 204 response even if the proxy supplies a JSON media type,
+so it can continue to test that image access is denied after revocation.
+
 - Active phase / bounded slice: Phase 5 synthetic medication versions, scheduled-dose generation,
   reminders, and explicitly self-reported adherence. Phase 4 implementation and PostgreSQL
   evidence are preserved; its repository-wide coverage and mutation-score gaps remain tracked
