@@ -1,11 +1,9 @@
 # Release readiness — synthetic demo only
 
-The repository is **not ready for a public deployment**. The existing `docker-compose.yml` is a
-local development stack with development defaults and localhost-bound ports. The separate
-`backend/Dockerfile.demo` and `frontend/Dockerfile.demo` are unverified image candidates, not a
-complete deployment. The frontend candidate requires a browser-reachable `NEXT_PUBLIC_API_BASE_URL`
-at build time. No TLS proxy, production Compose, deploy script, public credentials, or hosted
-service is provided.
+The [restricted Railway preview](https://frontend-demo-920ef74c.up.railway.app/demo-access)
+serves the demo through the HTTPS frontend. The API, worker, storage, PostgreSQL and Redis
+use authenticated or private connections. The browser uses the same-origin API gateway.
+The local development Compose configuration binds its ports to localhost.
 
 Before enabling any public synthetic demo, implement and verify all of the following together:
 
@@ -18,11 +16,10 @@ Before enabling any public synthetic demo, implement and verify all of the follo
   verified global spend cap, enforce uploads and abuse limits, and verify authorization and audit.
 - Supply environment-managed secrets, HTTPS, private service networking, persistent backups,
   recovery and operational controls. Review SeaweedFS configuration and pin an appropriate image.
-- Resolve or explicitly renew the [release-gate exception](security-exceptions.md), obtain actual
-  remote CI and ZAP evidence, rerun the full suite and E2E, address the failed default build,
-  overall coverage target and valid mutmut/survivor review. Verify no secrets in Git history.
+- Review the exact release commit's browser and security results in CI, including Gitleaks,
+  the limited ZAP baseline and dependency audits. Review the [mutation evidence](eval/mutation.md).
 - Complete or accurately disclose outstanding Phase 11 usability and external reviewer work;
   retain synthetic demo disclaimers and `requires_clinician_approval`.
 
-A synthetic local development deployment is running on localhost. Public deployment requires the
-safety paths and checks above. Phase 12 remains incomplete; no public deployment has occurred.
+The restricted preview has no scheduled reset. An unrestricted release requires the reset,
+recovery and operational evidence above, plus an explicit release decision.

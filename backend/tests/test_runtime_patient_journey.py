@@ -1,6 +1,7 @@
 """Exercise HTTP requests as the non-owner database role, in a rolled-back transaction."""
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -33,7 +34,17 @@ def runtime_client(integration_connection: Connection) -> Iterator[TestClient]:
         del app.dependency_overrides[get_session]
 
 
-def test_registration_record_correction_and_consented_review(runtime_client: TestClient) -> None:
+@dataclass
+class CareTeam:
+    patient: dict[str, str]
+    physician: dict[str, str]
+    patient_id: str
+    physician_id: str
+    connection_id: str
+
+
+@pytest.fixture
+def care_team(runtime_client: TestClient) -> CareTeam:
     client = runtime_client
     auth = "/api/v1/auth"
     suffix = uuid4().hex
@@ -94,6 +105,17 @@ def test_registration_record_correction_and_consented_review(runtime_client: Tes
         },
     )
     assert connection.status_code == 201
+    return CareTeam(actor, reviewer, patient_id, physician.json()["id"], connection.json()["id"])
+
+
+def test_registration_record_correction_and_consented_review(
+    runtime_client: TestClient, care_team: CareTeam
+) -> None:
+    client = runtime_client
+    suffix = uuid4().hex
+    actor, reviewer = care_team.patient, care_team.physician
+    patient_id = care_team.patient_id
+    base = f"/api/v1/patients/{patient_id}"
     reading = {
         "type": "glucose",
         "value": "5",
@@ -132,7 +154,7 @@ def test_registration_record_correction_and_consented_review(runtime_client: Tes
     thread = client.post(
         "/api/v1/message-threads",
         headers=actor,
-        json={"patient_id": patient_id, "physician_id": physician.json()["id"]},
+        json={"patient_id": patient_id, "physician_id": care_team.physician_id},
     )
     assert thread.status_code == 201
     messages = f"/api/v1/message-threads/{thread.json()['id']}/messages"
@@ -147,10 +169,87 @@ def test_registration_record_correction_and_consented_review(runtime_client: Tes
     assert client.get(messages, headers=reviewer).json()[0]["kind"] == "appointment_request"
     assert (
         client.delete(
-            "/api/v1/patients/me/connections/" + connection.json()["id"], headers=actor
+            "/api/v1/patients/me/connections/" + care_team.connection_id, headers=actor
         ).status_code
         == 204
     )
     assert client.get(f"{base}/observations", headers=reviewer).status_code == 403
     assert client.get(f"{base}/insights", headers=reviewer).status_code == 403
     assert client.get(messages, headers=reviewer).status_code in (403, 404)
+
+
+def test_prescriber_versions_and_missing_self_reports(
+    runtime_client: TestClient, care_team: CareTeam
+) -> None:
+    client = runtime_client
+    base = f"/api/v1/patients/{care_team.patient_id}"
+    patient, physician = care_team.patient, care_team.physician
+    medication = {
+        "name": "Synthetic record A",
+        "frequency": "Synthetic schedule",
+        "schedule_times": ["08:00"],
+        "start_date": datetime.now(UTC).date().isoformat(),
+    }
+    assert client.post(f"{base}/medications", headers=patient, json=medication).status_code == 403
+    created = client.post(f"{base}/medications", headers=physician, json=medication)
+    assert created.status_code == 201
+    path = "/api/v1/medications/" + created.json()["id"]
+    changed = client.put(path, headers=physician, json=medication | {"schedule_times": ["09:00"]})
+    assert changed.status_code == 200 and changed.json()["version"] == 2
+    current = client.get(f"{base}/medications", headers=patient)
+    assert current.json()[0]["authored_by"] == created.json()["authored_by"]
+    assert current.json()[0]["version"] == 2
+    adherence = client.get(f"{base}/adherence", headers=patient)
+    assert adherence.json()["self_reported"] and adherence.json()["percentage"] is None
+    assert client.get(f"{base}/medication-concerns", headers=physician).json() == []
+    assert client.get(f"{base}/medication-concerns", headers=patient).status_code == 403
+
+
+def test_device_retry_target_and_versioned_summary(
+    runtime_client: TestClient, care_team: CareTeam
+) -> None:
+    client = runtime_client
+    patient, physician = care_team.patient, care_team.physician
+    base = f"/api/v1/patients/{care_team.patient_id}"
+    device = client.post(
+        "/api/v1/devices",
+        headers=patient,
+        json={"kind": "glucose_meter", "vendor": "Synthetic simulator"},
+    )
+    assert device.status_code == 201
+    path = f"/api/v1/devices/{device.json()['id']}/readings"
+    headers = {"X-Device-Token": device.json()["pairing_token"], "Idempotency-Key": uuid4().hex}
+    data = {
+        "type": "glucose",
+        "value": "101",
+        "unit": "mg/dL",
+        "measured_at": (datetime.now(UTC) - timedelta(minutes=2)).isoformat(),
+    }
+    reading = client.post(path, headers=headers, json=data)
+    assert reading.status_code == 201
+    assert client.post(path, headers=headers, json=data).json()["id"] == reading.json()["id"]
+    assert client.get(f"{base}/devices", headers=patient).json()[0]["last_sync_at"]
+    assert client.get(f"{base}/observations", headers=physician).json()[0]["source"] == "device"
+    target = {"type": "glucose", "low": "100", "high": "102"}
+    assert client.put(f"{base}/targets", headers=patient, json=target).status_code == 403
+    assert client.put(f"{base}/targets", headers=physician, json=target).status_code == 201
+    assert (
+        client.get(f"{base}/observations/in-range?type=glucose", headers=patient).json()[
+            "sample_size"
+        ]
+        == 1
+    )
+    initial = client.post(f"{base}/summaries", headers=physician, json={"days": 7})
+    assert initial.status_code == 201
+    artifact = f"/api/v1/ai-artifacts/{initial.json()['id']}"
+    assert (
+        client.post(
+            f"{artifact}/review", headers=patient, json={"decision": "rejected"}
+        ).status_code
+        == 403
+    )
+    rejected = client.post(f"{artifact}/review", headers=physician, json={"decision": "rejected"})
+    assert rejected.status_code == 200 and rejected.json()["status"] == "rejected"
+    revision = client.post(f"{artifact}/revisions", headers=physician, json={"days": 14})
+    assert revision.status_code == 201 and revision.json()["supersedes_id"] == initial.json()["id"]
+    assert revision.json()["artifact_version"] == 2

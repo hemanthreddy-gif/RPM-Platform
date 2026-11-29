@@ -31,5 +31,5 @@ A [synthetic automated walkthrough](automated-walkthrough.md) records code-revie
 - Usability: recruitment of at least five participants, task outcomes and SUS scores are pending; a [session protocol](human-protocol.md) is prepared.
 - Clinician or faculty feedback on thresholds and wording: pending; no approval record exists.
 - No real-patient evaluation, generalizable model evaluation, or clinical validation has been performed. The selected meal workflow provides no nutrient estimates.
-- Phase 10 release-gate exceptions, unverified remote CI/ZAP, overall coverage below 80%, invalid mutmut score, and default Turbopack build failure remain open; see [progress](../PROGRESS.md) and [security exceptions](../security-exceptions.md).
+- The restricted preview release records current build, CI and coverage evidence in [progress](../PROGRESS.md). See [mutation results](mutation.md) and [public-release requirements](../deployment-readiness.md).
 - The [safety case](../safety-case.md) maps hazards to tests or explicit gaps.

@@ -1,5 +1,11 @@
 # RPM Platform — project handoff and remaining work
 
+**29 November update.** The [restricted preview](https://frontend-demo-920ef74c.up.railway.app/demo-access)
+has replaced the local-only demonstration described in the historical snapshot below. The release
+suite reached both coverage targets, the Windows production build passed and the clinical-rule
+mutation run produced a reviewed score. See [current progress](PROGRESS.md),
+[mutation evidence](eval/mutation.md) and [open public-release requirements](deployment-readiness.md).
+
 **Snapshot:** 2026-11-05 · **Repository:** [hemanthreddy-gif/RPM-Platform](https://github.com/hemanthreddy-gif/RPM-Platform) · **Reference commit:** `5d034b4` before this handoff was written.
 
 > **Demo with synthetic data. Not for medical use.** This is an educational research prototype,
@@ -85,7 +91,6 @@ for current verification and limits; the earlier remote CI evidence below is his
 
 ## Immediate next assignment
 
-The local onboarding/redesign slice is implemented; read the latest PROGRESS entry before choosing
-further work. The next safe engineering slice is the existing coverage and mutation-testing debt,
-followed by human usability review if requested. Do not infer authorization to deploy, publish or
-add clinical features from this handoff. Preserve uncommitted work and the synthetic-only boundary.
+Use the dated release entry in [PROGRESS.md](PROGRESS.md) for current engineering evidence.
+Participant usability sessions, independent clinical fixture review and public-release operations
+remain outstanding.

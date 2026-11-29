@@ -32,7 +32,7 @@ export function PatientLiveSummary() {
     return () => { ++latestRequest; window.removeEventListener("rpm:observations-changed", refresh); };
   }, [attempt]);
   if (loading) return <p aria-live="polite" className="card">Refreshing your recent activity…</p>;
-  if (error) return <div className="form-error"><p role="alert">{error}</p><button type="button" onClick={() => setAttempt(attempt + 1)}>Retry recent activity</button></div>;
+  if (error) return <div className="form-error"><p role="alert">{error}</p><button type="button" onClick={() => setAttempt((current) => current + 1)}>Retry recent activity</button></div>;
   const latest = readings[0];
   const active = alerts.filter((alert) => alert.status !== "resolved");
   return <>

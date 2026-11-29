@@ -84,6 +84,10 @@ test("physician invitation, patient profile and sleep, messages and consent revo
   await patient.getByLabel("Your message").fill("Synthetic check-in: adding sleep to my daily records.");
   await patient.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(patient.getByRole("status")).toContainText("Message sent");
+  await patient.goto("http://localhost:3000/patient/settings");
+  await patient.getByLabel("Device vendor").fill("Synthetic journey meter");
+  await patient.getByRole("button", { name: "Pair device" }).click();
+  await expect(patient.getByText("Last sync: No sync yet")).toBeVisible();
   await patient.goto("http://localhost:3000/patient");
   await patient.getByLabel("Sleep duration", { exact: true }).fill("7.5");
   await patient.getByRole("button", { name: "Save readings" }).click();
@@ -91,6 +95,7 @@ test("physician invitation, patient profile and sleep, messages and consent revo
   await page.reload();
   await page.getByRole("link", { name: patientName, exact: true }).click();
   await expect(page.getByText("170 cm", { exact: true })).toBeVisible();
+  await expect(page.getByText("Synthetic journey meter · No sync recorded")).toBeVisible();
   await expect(page.getByText("70 kg", { exact: true })).toBeVisible();
   await expect(page.getByText("7.5 h", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Open conversation" }).click();

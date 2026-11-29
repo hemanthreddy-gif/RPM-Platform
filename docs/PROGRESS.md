@@ -26,6 +26,24 @@ and labels the measurement time and timezone. Hosted physician setup evaluates
 operator visibility at runtime.
 
 The hosted entry URL is `https://frontend-demo-920ef74c.up.railway.app/demo-access`.
+The release also includes migration `0018_runtime_delivery`. It grants the runtime role
+access to RLS-protected medication concerns and deliveries, and permits receipt updates scoped
+to the authenticated device. Physician medication edits and summary revisions now establish
+database identity before resource lookup. Both migrations were exercised against disposable
+PostgreSQL. The device browser journey checks the unsynced state in both workspaces.
+
+Verification on the release branch:
+
+- Linux/PostgreSQL: `python -m pytest backend/tests --cov=app --cov-report=term-missing --cov-fail-under=80`
+  passed 254 tests with one warning and 80.75% coverage. `coverage report --include="*/clinical_rules/*" --fail-under=95`
+  reported 97% (148 of 153 statements). CI enforces both thresholds.
+- Backend Ruff lint and format checks passed, mypy checked 70 source files, and the
+  clinical-rule import contract passed. Windows `npm --prefix frontend run lint`,
+  `run typecheck`, `run test:run` (16 tests), and `run build` passed.
+- [Mutation testing](eval/mutation.md) was run in a disposable Linux copy against the locked
+  environment. The [pull request](https://github.com/hemanthreddy-gif/RPM-Platform/pull/1)
+  links the independent GitHub browser, backend, frontend and security jobs.
+
 The restricted preview has no scheduled data reset. Public release, external
 human usability sessions and clinical fixture review require separate evidence.
 

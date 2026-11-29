@@ -1,7 +1,7 @@
 """One-off preview migration using an owner connection, never the web runtime login.
 
-Run only on the private Railway worker before its long-running worker deployment.
-Remove MIGRATION_DATABASE_URL from that service after successful completion.
+Run on a dedicated one-off service in the private synthetic Railway environment.
+Use --schema-only for subsequent releases to preserve the existing runtime login.
 No destructive reset or downgrade is provided.
 """
 

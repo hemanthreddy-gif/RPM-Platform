@@ -23,7 +23,7 @@ from app.modules.medications.service import (
     list_current,
     report_dose,
 )
-from app.modules.patients.authorization import require_patient_access
+from app.modules.patients.authorization import require_patient_access, set_database_identity
 
 router = APIRouter(prefix="/api/v1", tags=["medications"])
 
@@ -89,6 +89,7 @@ def update_medication(
     principal: Principal = Depends(require_role("physician")),
     session: Session = Depends(get_session),
 ) -> dict[str, object]:
+    set_database_identity(session, principal)
     patient_id = _medication_patient(session, medication_id)
     require_patient_access(session, principal, patient_id)
     try:
@@ -145,6 +146,7 @@ def report_dose_event(
     principal: Principal = Depends(require_role("patient")),
     session: Session = Depends(get_session),
 ) -> dict[str, object]:
+    set_database_identity(session, principal)
     patient_id = _dose_patient(session, dose_event_id)
     require_patient_access(session, principal, patient_id)
     try:
